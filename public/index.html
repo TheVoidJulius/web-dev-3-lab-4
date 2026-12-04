@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lab 4 Chat</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 500px; margin: 40px auto; padding: 0 16px; }
+    input { padding: 8px; margin-bottom: 8px; }
+    button { padding: 8px 14px; }
+    #messages { border: 1px solid #ccc; height: 300px; overflow-y: auto; padding: 10px; margin-bottom: 10px; }
+    #error { color: red; }
+  </style>
+</head>
+<body>
+  <h2>Chat Room</h2>
+
+  <form id="loginForm">
+    <input id="email" type="email" placeholder="Email" aria-label="Email" required>
+    <input id="password" type="password" placeholder="Password" aria-label="Password" required>
+    <button>Login</button>
+    <p id="error"></p>
+  </form>
+
+  <div id="chat" hidden>
+    <div id="messages"></div>
+    <form id="messageForm">
+      <input id="text" placeholder="Type a message" aria-label="Message" autocomplete="off">
+      <button>Send</button>
+    </form>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let socket;
+
+    function addLine(text) {
+      const p = document.createElement("p");
+      p.textContent = text;
+      $("messages").append(p);
+      $("messages").scrollTop = $("messages").scrollHeight;
+    }
+
+    $("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: $("email").value, password: $("password").value })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        $("error").textContent = data.message;
+        return;
+      }
+
+      socket = io({ auth: { token: data.token } });
+      socket.on("connect_error", (err) => addLine(err.message));
+      socket.on("info", addLine);
+      socket.on("message", (msg) => addLine(`${msg.username}: ${msg.text}`));
+
+      $("loginForm").hidden = true;
+      $("chat").hidden = false;
+    });
+
+    $("messageForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      socket.emit("message", $("text").value);
+      $("text").value = "";
+    });
+  </script>
+</body>
+</html>
